@@ -122,13 +122,15 @@ class vacask_testbench(testbench_common):
                 "%s DC sources\n" % self.parent.spice_simulator.commentchar
             )
             self._dcsourcestr += "model v vsource\n"
+            self._dcsourcestr += "model i isource\n"
             for name, val in self.dcsources.Members.items():
                 value = val.value if val.paramname is None else val.paramname
                 supply = "%s%s" % (val.sourcetype.upper(), val.name.upper())
-                self._dcsourcestr += "%s (%s %s) v dc=%s\n" % (
+                self._dcsourcestr += "%s (%s %s) %s dc=%s\n" % (
                     name,
                     val.pos,
                     val.neg,
+                    val.sourcetype.lower(),
                     value,
                 )
         return self._dcsourcestr
@@ -266,11 +268,13 @@ class vacask_testbench(testbench_common):
                 elif str(sim).lower() == "dc":
                     self.analysis += "analysis %s op (\n write=1\n)\n" % (
                         printfile,
-                        printfile,
                     )
 
                 elif str(sim).lower() == "ac":
-                    if val.fscale.lower() == "log":
+                    if (
+                        val.fscale.lower() == "log"
+                        or val.fscale.lower() == "dec"
+                    ):
                         if val.fpoints != 0:
                             pts_str = 'mode="dec" points=%d' % val.fpoints
                         else:
@@ -390,15 +394,17 @@ class vacask_testbench(testbench_common):
                             type="F",
                             msg="noisesrc must be given for noise simulation",
                         )
+                    i = 0
                     for node in val.nodes:
+                        i += 1
                         self.analysis += (
                             f"analysis %s noise (\n out=%s in=%s from=%s to=%s %s write=1\n)\n"
                             % (
-                                printfile,
+                                printfile + str(i),
                                 node,
-                                self.noisesrc,
-                                self.fmin,
-                                self.fmax,
+                                val.noisesrc,
+                                val.fmin,
+                                val.fmax,
                                 pts_str,
                             )
                         )
@@ -486,12 +492,13 @@ class vacask_testbench(testbench_common):
             self._plotcmd = ""
             self._plotcmd += "control\n"
             self._plotcmd += options
-            """
-            self._plotcmd += (
-                "%s Output signals\n"
-                % self.parent.spice_simulator.commentchar
-            )
-            """
+            self._plotcmd += "save default\n"
+            for sim, val in self.simcmds.Members.items():
+                if "dc" in sim:
+                    for save in val.plotlist:
+                        inst, var = save.split(":", 1)
+                        inst = inst.replace(".", ":")
+                        self._plotcmd += f'save p("{inst}",{var})\n'
             self._plotcmd += self.analysis
 
         return self._plotcmd
