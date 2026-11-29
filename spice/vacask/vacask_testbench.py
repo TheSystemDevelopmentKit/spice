@@ -101,7 +101,25 @@ class vacask_testbench(testbench_common):
         Port source definitions parsed from from self.parent.spice_ports
         """
         if not hasattr(self, "_portsrcstr"):
-            self._portsrcstr = ""  # ["", ""]
+            self._portsrcstr = (
+                f"{self.parent.spice_simulator.commentchar} Port sources \n"
+            )
+            self.portvec = []
+            for name, port in self.parent.spice_ports.items():
+                if name[0] == "V":
+                    name = name[1:]
+                if port.dc is None:
+                    port.dc = 0
+                if port.mag is None:
+                    port.mag = 0
+                if port.res is None:
+                    self.print_log(type="F", msg="Port resistance not set.")
+                self.portsrcstr += (
+                    f"V{name} ({port.pos}{name} {port.neg}) v dc={port.dc}\n"
+                )
+                self.portsrcstr += f"R{name} ({port.pos}{name} {port.pos}) resistor r={port.res}\n"
+                self.portvec.append(f"V{name}")
+                self.portvec.append(f"R{name}")
         return self._portsrcstr
 
     @portsrcstr.setter
@@ -338,11 +356,14 @@ class vacask_testbench(testbench_common):
                             msg="Unsupported frequency scale %s for SP simulation!"
                             % val.fscale,
                         )
+                    ports_str = (
+                        "[" + ", ".join(f'"{p}"' for p in self.portvec) + "]"
+                    )
                     self.analysis += (
                         f"analysis %s acsp (\n ports=%s from=%s to=%s %s write=1\n)\n"
                         % (
                             printfile,
-                            self.portsrcstr,
+                            ports_str,
                             val.fmin,
                             val.fmax,
                             pts_str,
