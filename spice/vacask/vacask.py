@@ -287,10 +287,74 @@ class vacask(spice_common):
 
     def read_sp_result(self, **kwargs):
         """Internally called function to read the S-parameter simulation results"""
-        self.print_log(
-            type="W",
-            msg="Reading S-parameters not yet implemented.",
-        )
+        read_type = kwargs.get("read_type")
+        try:
+            if "sp" in self.parent.simcmd_bundle.Members.keys():
+                self.extracts.Members.update({read_type: {}})
+                sweep = False
+                # For distributed runs
+                if self.parent.distributed_run:
+                    # TODO: check functionality and implement
+                    self.print_log(
+                        type="E",
+                        msg=f"Distributed runs not currently supported for \
+                                    S-parameter analyses.",
+                    )
+                else:
+                    path = os.path.join(
+                        self.parent.spicesimpath,
+                        "tb_%s.raw" % self.parent.name,
+                    )
+                # Sort files such that the sweeps are in correct order.
+                if sweep:
+                    # TODO: sweeping in VACASK
+                    self.print_log(
+                        type="E",
+                        msg="S-parameter analysis sweep has not yet been implemented!",
+                    )
+                else:
+                    files = glob.glob(path)
+                    if len(files) > 1:  # This should not happen
+                        self.print_log(
+                            type="W",
+                            msg="S-parameter analysis was not a sweep, but for \
+                                        some reason multiple output files were found. \
+                                        results may be in wrong order!",
+                        )
+                    # Read the raw file
+                    file = os.path.join(
+                        self.parent.spicesimpath,
+                        "%s.raw" % self.parent.runname,
+                    )
+                    raw = rawread(file)
+                    if len(raw.arrs) == 0:
+                        self.print_log(
+                            type="E", msg="No data found in raw file %s" % file
+                        )
+                        return
+
+                    result = {}
+                    # Get the first plot's data and metadata
+                    varnames = raw.arrs[0][0]["varnames"]
+                    f_idx = varnames.index("frequency")
+                    frequency = raw.arrs[0][1][f_idx]
+                    strip_tbl = str.maketrans("", "", "(),")
+                    for idx, sp in enumerate(varnames):
+                        if sp != "frequency":
+                            name = sp.translate(strip_tbl)
+                            data = raw.arrs[0][1][idx]
+                            result[name] = np.vstack((frequency, data)).T
+
+                    rd = {
+                        0: {"param": "nosweep", "value": 0, read_type: result}
+                    }
+                self.extracts.Members[read_type].update({"results": rd})
+        except:
+            self.print_log(type="W", msg=traceback.format_exc())
+            self.print_log(
+                type="W",
+                msg="Something went wrong while extracting S-parameters",
+            )
 
     def read_noise_result(self, **kwargs):
         """Internally called function to read the noise simulation results"""
