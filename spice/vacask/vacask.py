@@ -263,18 +263,15 @@ class vacask(spice_common):
                 )
 
             self._vacask_spicecmd = (
-                "cd "
-                + self.parent.spicesimpath
-                + " && "
-                + self.parent.spice_submission
+                self.parent.spice_submission
                 + self.simulatorcmd
                 + nprocflag
                 + " --tomlfile "
                 + tomlfile
+                + " -o "
+                + self.parent.spicesimpath
                 + " "
                 + self.parent.spicetbsrc
-                + " && "
-                + "cd -"
             )
         return self._vacask_spicecmd
 
