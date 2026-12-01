@@ -334,15 +334,15 @@ class vacask(spice_common):
                         return
 
                     result = {}
-                    # Get the first plot's data and metadata
                     varnames = raw.arrs[0][0]["varnames"]
                     f_idx = varnames.index("frequency")
-                    frequency = raw.arrs[0][1][f_idx]
+                    data_arr = raw.arrs[0][1]
+                    frequency = np.real(data_arr[:, f_idx])
                     strip_tbl = str.maketrans("", "", "(),")
                     for idx, sp in enumerate(varnames):
                         if sp != "frequency":
                             name = sp.translate(strip_tbl)
-                            data = raw.arrs[0][1][idx]
+                            data = data_arr[:, idx]
                             result[name] = np.vstack((frequency, data)).T
 
                     rd = {
